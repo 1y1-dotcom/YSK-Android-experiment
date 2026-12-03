@@ -10,7 +10,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun InspectionScreen(controller: InspectionController, onOpen: (InspectionTask) -> Unit) {
+fun InspectionScreen(
+    controller: InspectionController,
+    recordDao: InspectionRecordDao,
+    onOpen: (InspectionTask) -> Unit,
+) {
+    val recordedTaskIds by remember(recordDao) { recordDao.observeRecordedTaskIds() }
+        .collectAsState(initial = emptyList())
+    val recordedTasks = remember(recordedTaskIds) { recordedTaskIds.toSet() }
     val state = controller.state
     val loading = state.phase == LoadPhase.LOADING
     LazyColumn(
@@ -57,10 +64,11 @@ fun InspectionScreen(controller: InspectionController, onOpen: (InspectionTask) 
             LoadPhase.SUCCESS -> {
                 item { Text("设备列表", style = MaterialTheme.typography.titleLarge) }
                 items(state.tasks, key = { it.id }) { task ->
+                    val status = if (task.id in recordedTasks) "已完成" else task.status
                     Card(onClick = { onOpen(task) }, modifier = Modifier.fillMaxWidth().testTag("task_${task.id}")) {
                         ListItem(
                             headlineContent = { Text(task.deviceName) },
-                            supportingContent = { Text("${task.location} · ${task.status}") },
+                            supportingContent = { Text("${task.location} · $status") },
                             trailingContent = { Text("›") },
                         )
                     }
