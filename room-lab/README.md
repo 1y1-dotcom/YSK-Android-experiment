@@ -10,16 +10,35 @@
 
 「打开本地示例设备」可用于离线调试表单。
 
-## 实践任务
+## 四处 TODO 的位置与要求
 
-| 任务 | 代码位置 | 要掌握的知识 |
-| --- | --- | --- |
-| 1. 接收相册选图 | `InspectionForm.kt` 的照片选择回调 | 理解 launcher 和回调的关系，使用 `ContentResolver` 读取系统返回的 `content://` URI，把输入交给共用的导入流程 |
-| 2. 统一照片上限 | `InspectionForm.kt` 的 `addPhotos` | 从当前数量计算剩余名额，在追加之前裁剪本次输入，保证拍照和相册合计最多三张 |
-| 3. 保存巡检 | `InspectionForm.kt` 的保存按钮 | 在协程中整理照片文件名及表单字段，调用 Room DAO 写入并取得记录 ID，随后打开对应详情 |
-| 4. 读取详情 | `InspectionHistoryScreen.kt` 的 `InspectionDetailScreen` | 用 ID 观察对应记录，再将 DAO 返回的 Flow 转为 Compose 状态，理解列表与单条查询的关系 |
+在 Android Studio 打开 `room-lab` 后，可全局搜索 `TODO 1` 至 `TODO 4`。建议先补 TODO 2，再补 TODO 1、3、4，因为 App 内拍照和相册选图共用导入流程。
 
-工程已提供拍照界面、照片文件存储工具、Room 表结构和迁移、历史列表与导航。相机权限由哪些代码申请、相册为何能读取选中的文件、Room 为何只存文件名，请结合工程代码说明。
+### TODO 1 导入相册照片
+
+- **位置**：[InspectionForm.kt 第 93 行](app/src/main/java/com/example/inspectionlab4/InspectionForm.kt#L93)，`picker` 的选图结果回调。
+- **补充内容**：收到选中的 URI 列表后，为每个 URI 提供一个可延迟打开的输入流。通过 `ContentResolver` 读取照片，并把这些输入交给已有的 `addPhotos`，由它统一处理照片数量和文件保存。取消选图时保留现有照片。
+- **验收**：先补完 TODO 2，从相册选两张后，表单出现两张缩略图，计数显示 `2 / 3`。
+
+### TODO 2 计算本次可接收的照片数
+
+- **位置**：[InspectionForm.kt 第 65 行](app/src/main/java/com/example/inspectionlab4/InspectionForm.kt#L65)，`addPhotos` 内的 `sources.take(0)` 占位。
+- **补充内容**：根据表单中已有的照片数计算剩余名额。只让本次输入中能放进剩余名额的照片进入已有的保存流程。拍照与相册合计最多 3 张。
+- **验收**：表单已有一张时，一次从相册选三张，最终仍只有三张。删除一张后可以再补一张。此处未完成时，拍照和相册照片都会被占位逻辑丢弃。
+
+### TODO 3 将巡检记录写入 Room
+
+- **位置**：[InspectionForm.kt 第 162 行](app/src/main/java/com/example/inspectionlab4/InspectionForm.kt#L162)，「保存巡检记录」按钮启动的协程内。
+- **补充内容**：使用当前任务的 ID 和设备名，以及表单中的地址、备注、巡检员和照片文件名，构造 `InspectionRecord`。照片字段沿用工程约定，以换行分隔文件名。调用 DAO 保存，成功取得新记录 ID 后，通过已有的 `onSaved` 回调进入对应详情。
+- **验收**：填写备注、修改地址并保存，历史列表增加一条记录。回到设备列表，同一任务显示「已完成」。详情内容的核对在 TODO 4 完成后进行。
+
+### TODO 4 按记录 ID 读取详情
+
+- **位置**：[InspectionHistoryScreen.kt 第 58 行](app/src/main/java/com/example/inspectionlab4/InspectionHistoryScreen.kt#L58)，`InspectionDetailScreen` 内固定为 `null` 的记录变量。
+- **补充内容**：使用传入的记录 ID 调用 `dao.observeById(id)`，把返回的 Flow 转为 Compose 状态，让已有详情界面渲染这条记录。沿用页面的空数据处理。
+- **验收**：重新启动 App，从历史列表打开刚保存的记录，核对设备、地址、备注和照片。若有多条记录，分别打开并确认详情与所点记录对应。
+
+工程已提供联网查询、相机权限和取景界面、照片文件保存工具、Room 表与 DAO、历史列表及导航。
 
 ## 验收与提交
 
