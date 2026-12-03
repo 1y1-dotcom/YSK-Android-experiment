@@ -4,40 +4,73 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.core.view.WindowCompat
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
-        }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF245B84))) {
-                InspectionApp(recordDao = InspectionDatabase.get(applicationContext).recordDao())
+            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF164BB8))) {
+                InspectionApp(InspectionDatabase.get(applicationContext).recordDao())
             }
         }
     }
 }
 
+private val taskSaver = Saver<InspectionTask?, ArrayList<String>>(
+    save = { task -> task?.let { arrayListOf(it.id, it.deviceName, it.location, it.status) } },
+    restore = { InspectionTask(it[0], it[1], it[2], it[3]) },
+)
+
 @Composable
 fun InspectionApp(recordDao: InspectionRecordDao) {
-    var inTaskPage by remember { mutableStateOf(false) }
-    var inHistoryPage by remember { mutableStateOf(false) }
-    if (inHistoryPage) {
-        BackHandler { inHistoryPage = false }
-        InspectionHistoryScreen(recordDao, onBack = { inHistoryPage = false })
-    } else if (inTaskPage) {
-        val scope = rememberCoroutineScope()
-        val controller = remember(scope) { InspectionController(scope) }
-        BackHandler { inTaskPage = false }
-        InspectionScreen(controller, onBack = { inTaskPage = false }, recordDao = recordDao)
-    } else {
-        InspectionHome(onEnter = { inTaskPage = true }, onHistory = { inHistoryPage = true })
+    val scope = rememberCoroutineScope()
+    val controller = remember(scope) { InspectionController(scope) }
+    var history by rememberSaveable { mutableStateOf(false) }
+    var task by rememberSaveable(stateSaver = taskSaver) { mutableStateOf<InspectionTask?>(null) }
+    var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.safeDrawingPadding().fillMaxSize()) {
+            val selectedTask = task
+            val selectedId = detailId
+            when {
+                selectedId != null -> {
+                    BackHandler { detailId = null }
+                    InspectionDetailScreen(recordDao, selectedId) { detailId = null }
+                }
+                selectedTask != null -> InspectionForm(
+                    task = selectedTask,
+                    dao = recordDao,
+                    onBack = { task = null },
+                    onSaved = { id ->
+                        history = true
+                        task = null
+                        detailId = id
+                    },
+                )
+                else -> {
+                    Box(Modifier.weight(1f)) {
+                        if (history) {
+                            InspectionHistoryScreen(recordDao, onOpen = { detailId = it })
+                        } else {
+                            InspectionScreen(controller, onOpen = { task = it })
+                        }
+                    }
+                    NavigationBar {
+                        NavigationBarItem(selected = !history, onClick = { history = false },
+                            icon = { Text("▤") }, label = { Text("巡检") })
+                        NavigationBarItem(selected = history, onClick = { history = true },
+                            icon = { Text("◷") }, label = { Text("历史记录") })
+                    }
+                }
+            }
+        }
     }
 }

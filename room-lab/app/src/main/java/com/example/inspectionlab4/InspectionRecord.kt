@@ -1,5 +1,6 @@
 package com.example.inspectionlab4
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -11,5 +12,7 @@ data class InspectionRecord(
     val location: String,
     val inspectorName: String,
     val recordedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "''") val note: String = "",
+    @ColumnInfo(defaultValue = "''") val photoNames: String = "",
 )
 
