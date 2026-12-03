@@ -1,6 +1,14 @@
 # Android 实践：从拍照取证到巡检历史
 
-打开 Android Studio 时选择本仓库的 `room-lab` 目录。使用 JDK 21，并安装 Android SDK Platform 37。运行 `app` 后可点「打开本地示例设备」进入表单。联网演示可在宿主机运行 `python backend/server.py`，在模拟器里按 `A203` 或 `A204` 查询。
+使用 JDK 21，并安装 Android SDK Platform 37。
+
+## 联网查询与运行
+
+1. 在 `room-lab` 运行 `python backend/server.py`，在宿主机打开 `http://127.0.0.1:8765/health` 确认服务启动。
+2. 在 Android Studio 打开 `room-lab`，选择 Android 模拟器运行 `app`。首页输入 `A203`，点击「查询设备」。正常场景预期返回 8 台设备。用 `A204` 查询可核对 2 条结果。
+3. 从查询结果点开一台设备，核对设备名和地址，完成下方任务后按表单流程拍照并保存。
+
+「打开本地示例设备」可用于离线调试表单。
 
 ## 实践任务
 
@@ -18,12 +26,6 @@
 1. App 内拍一张，再从相册选两张。尝试超过三张，确认最终显示三张。删除一张再补一张。
 2. 填写备注并修改地址，保存后核对详情。退出并重新打开 App，从历史列表再打开同一记录。
 3. 在个人 fork 中提交四处 TODO 的修改，并在仓库根目录的 `practice-report.md` 中附上两张截图。一张为保存前的三图表单，一张为重启后从历史打开的详情。用三五句话说明 URI、应用私有文件和 Room 记录之间的关系。
-
-## 运行参考
-
-下图为前一版 Room 实验在模拟器中重启后看到的本机历史，用于参考 Room 持久化验收。拍照实践的验收以本次表单和详情中的照片为准。
-
-<img src="docs/room-history-reference.png" alt="前一版 Room 实验重启后的历史列表" width="320">
 
 [下载 Word 实践要求](docs/Android-Camera-Room-Practice.docx)
 
