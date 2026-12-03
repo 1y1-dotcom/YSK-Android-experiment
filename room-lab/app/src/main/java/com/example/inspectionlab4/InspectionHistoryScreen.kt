@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -53,6 +54,30 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onBack: () -> Unit) {
     val records by remember(dao) { dao.observeAll() }.collectAsState(initial = null)
     val recordTask = rememberRecordInspection(dao)
     val demoTask = InspectionTask("A203-DEMO", "投影仪", "A203 实验室", "待巡检")
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val savedTarget by remember(context) {
+        InspectionTargetStore.observe(context)
+    }.collectAsState(initial = null)
+    var customDevice by rememberSaveable { mutableStateOf("") }
+    var customRoom by rememberSaveable { mutableStateOf("") }
+    var customMessage by remember { mutableStateOf<String?>(null) }
+
+    // 首次读到已保存的自定义值后回填输入框，避免覆盖用户正在输入的内容。
+    LaunchedEffect(savedTarget) {
+        val target = savedTarget ?: return@LaunchedEffect
+        if (customDevice.isBlank() && customRoom.isBlank()) {
+            customDevice = target.deviceName
+            customRoom = target.location
+        }
+    }
+    customMessage?.let { text ->
+        AlertDialog(
+            onDismissRequest = { customMessage = null },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = { customMessage = null }) { Text("确定") } },
+        )
+    }
 
     Surface(Modifier.fillMaxSize()) {
         Column(
@@ -64,6 +89,56 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onBack: () -> Unit) {
             Text("离线演示任务 · ${demoTask.deviceName} · ${demoTask.location}")
             Button(onClick = { recordTask?.invoke(demoTask) }, modifier = Modifier.testTag("recordDemo")) {
                 Text("记录已巡检")
+            }
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("自定义巡检仪器与教室", style = MaterialTheme.typography.titleMedium)
+                    savedTarget?.let {
+                        Text("最近保存：${it.deviceName} · ${it.location}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = customDevice,
+                            onValueChange = { customDevice = it },
+                            label = { Text("仪器名称") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("customDevice"),
+                        )
+                        OutlinedTextField(
+                            value = customRoom,
+                            onValueChange = { customRoom = it },
+                            label = { Text("教室") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("customRoom"),
+                        )
+                    }
+                    Button(
+                        enabled = customDevice.isNotBlank() && customRoom.isNotBlank(),
+                        modifier = Modifier.testTag("recordCustom"),
+                        onClick = {
+                            val target = InspectionTarget(customDevice.trim(), customRoom.trim())
+                            scope.launch {
+                                try {
+                                    InspectionTargetStore.save(context, target)
+                                    dao.insert(
+                                        InspectionRecord(
+                                            taskId = "CUSTOM-DEMO",
+                                            deviceName = target.deviceName,
+                                            location = target.location,
+                                            inspectorName = InspectorNameStore.observe(context).first(),
+                                        )
+                                    )
+                                    customMessage = "已按自定义仪器与教室保存巡检记录"
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    customMessage = "保存失败，请重试"
+                                }
+                            }
+                        },
+                    ) { Text("保存并记录巡检") }
+                }
             }
 
             val current = records
