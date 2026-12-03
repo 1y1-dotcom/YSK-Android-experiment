@@ -60,7 +60,7 @@ fun InspectionApp(recordDao: InspectionRecordDao) {
                         if (history) {
                             InspectionHistoryScreen(recordDao, onOpen = { detailId = it })
                         } else {
-                            InspectionScreen(controller, onOpen = { task = it })
+                            InspectionScreen(controller, recordDao, onOpen = { task = it })
                         }
                     }
                     NavigationBar {
