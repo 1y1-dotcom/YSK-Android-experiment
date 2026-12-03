@@ -13,6 +13,9 @@ interface InspectionRecordDao {
     @Query("SELECT * FROM inspection_records WHERE id = :id")
     fun observeById(id: Long): Flow<InspectionRecord?>
 
+    @Query("SELECT DISTINCT taskId FROM inspection_records")
+    fun observeRecordedTaskIds(): Flow<List<String>>
+
     @Query("SELECT * FROM inspection_records ORDER BY recordedAt DESC, id DESC")
     fun observeAll(): Flow<List<InspectionRecord>>
 }
