@@ -54,6 +54,9 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
     var cameraOpen by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val storedInspector by remember(context) { InspectorNameStore.observe(context) }
+        .collectAsState(initial = "")
+    val inspectorName = if (storedInspector == "未设置") "" else storedInspector
     val remaining = MAX_PHOTOS - photos.size
 
     fun addPhotos(sources: List<() -> InputStream?>) {
@@ -62,8 +65,7 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
         scope.launch {
             try {
                 val imported = withContext(Dispatchers.IO) {
-                    // TODO 2: Calculate how many of the incoming sources fit in the remaining slots.
-                    val accepted = sources.take(0)
+                    val accepted = sources.take(remaining)
                     accepted.mapNotNull { source ->
                         try {
                             savePhoto(context, source)
@@ -90,9 +92,10 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
         if (allowed) cameraOpen = true else message = "请授予相机权限，或从相册选择照片"
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)) { uris: List<Uri> ->
-        // TODO 1: Convert selected content Uris to stream suppliers using ContentResolver.
-        // Route them through addPhotos, the same function used by the camera.
-        if (uris.isNotEmpty()) message = "请完成 TODO 1：导入相册照片"
+        if (uris.isNotEmpty()) {
+            val resolver = context.contentResolver
+            addPhotos(uris.map { uri -> { resolver.openInputStream(uri) } })
+        }
     }
     val discard: () -> Unit = {
         if (!busy) {
@@ -159,9 +162,17 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
                 busy = true
                 scope.launch {
                     try {
-                        // TODO 3: Build an InspectionRecord with the current task and form fields.
-                        // Insert through the DAO and pass the returned record ID to onSaved.
-                        message = "请完成 TODO 3：保存巡检记录"
+                        val id = dao.insert(
+                            InspectionRecord(
+                                taskId = task.id,
+                                deviceName = task.deviceName,
+                                location = address.trim(),
+                                inspectorName = inspectorName,
+                                note = note.trim(),
+                                photoNames = photos.joinToString("\n"),
+                            ),
+                        )
+                        onSaved(id)
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {

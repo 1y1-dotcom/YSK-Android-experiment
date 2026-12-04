@@ -55,8 +55,7 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onOpen: (Long) -> Unit) {
 
 @Composable
 fun InspectionDetailScreen(dao: InspectionRecordDao, id: Long, onBack: () -> Unit) {
-    // TODO 4: Observe the requested ID through the DAO and collect the Flow as Compose state.
-    val record: InspectionRecord? = null
+    val record by remember(dao, id) { dao.observeById(id) }.collectAsState(initial = null)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeading("巡检详情", onBack)
